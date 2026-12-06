@@ -249,7 +249,7 @@ task needs it.
 | `reference/servers.md` | Bootstrapping the engine: Indy Direct (default), HTTP.sys, WebBroker/ISAPI/Apache, `IMVCServer`, HTTPS with TaurusTLS (and a TLS configurator of your own), FireDAC connection setup |
 | `reference/logging.md` | LoggerPro: the builder in `ConfigLogger` (`BootConfigU.pas`), sinks, per-sink filters, install-once rule |
 | `reference/dotenv.md` | Configuration: the `Boot`/`dotEnvConfigure` pattern, profiles, precedence, `.env` syntax and expressions, the keys wizard projects use, secrets |
-| `reference/activerecord.md` | Entities and the ORM: `TMVCActiveRecord`, mapping attributes, CRUD, RQL, named queries, hooks, soft delete, audit columns, optimistic locking, master-detail, the connection middleware, and the automatic REST CRUD controller |
+| `reference/activerecord.md` | Entities and the ORM: `TMVCActiveRecord`, mapping attributes, composite primary keys, CRUD, RQL, named queries, hooks, soft delete, audit columns, optimistic locking, master-detail, the connection middleware, the automatic REST CRUD controller, UniDAC, the `MVCEntGen` entity generator |
 | `reference/di-and-repository.md` | The service container (`DefaultMVCServiceContainer`, `[MVCInject]`) and `IMVCRepository<T>` |
 | `reference/validation.md` | Every validator attribute with its parameters, when validation fires (controller, Minimal API, records, forms, ActiveRecord), error keys, the 422 body, manual validation, HTML form re-render with errors, custom validators, cross-field rules |
 | `reference/sse.md` | Server-Sent Events: `TMVCSSEController`, `SSEBroker` |

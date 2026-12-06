@@ -74,12 +74,12 @@ need custom finders behind an interface.
 
 | Group | Members |
 |-------|---------|
-| CRUD | `GetByPK(Int64\|string\|TGuid; RaiseExceptionIfNotFound=True)`, `Insert`, `Update`, `Delete`, `Store` |
+| CRUD | `GetByPK(Int64\|string\|TGuid; RaiseExceptionIfNotFound=True)`, `GetByPKs(array of const; RaiseExceptionIfNotFound=True)` (composite keys), `Insert`, `Update`, `Delete`, `Store` |
 | Query | `GetAll`, `GetWhere(SQLWhere, Params[, ParamTypes])`, `GetOneByWhere`, `GetFirstByWhere` |
 | RQL | `SelectRQL(RQL, MaxRecordCount=1000)`, `GetOneByRQL`, `CountRQL`, `DeleteRQL` |
 | SQL | `Select(SQL, Params[, ParamTypes])`, `SelectOne` |
 | Named queries | `SelectByNamedQuery`, `SelectRQLByNamedQuery`, `CountRQLByNamedQuery`, `DeleteRQLByNamedQuery` |
-| Utility | `Count(RQL='')`, `DeleteAll`, `Exists(Int64\|string\|TGuid)` |
+| Utility | `Count(RQL='')`, `DeleteAll`, `Exists(Int64\|string\|TGuid)`, `Exists(array of const)` (composite keys) |
 
 **Plain use — no custom repo class needed:**
 
@@ -124,6 +124,10 @@ begin
   Result := NoContentResponse;
 end;
 ```
+
+**`Delete(Entity)` does not free the entity**: it runs `Entity.Delete` and returns. The object is still yours:
+`ToFree<T>` it (as above) when you do not return it, or free it yourself. The same holds for `Insert`, `Update` and
+`Store`: the repository never takes ownership of what you pass it.
 
 `TMVCActiveRecord.UseTransactionContext` is the equivalent when not using repositories.
 `TMVCRepositoryWithConnection<T>` binds a repository to a specific connection name.
