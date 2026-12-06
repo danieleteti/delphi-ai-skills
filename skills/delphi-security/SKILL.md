@@ -17,6 +17,11 @@ claims below were seen running unless marked otherwise. The declarations were al
 1. **The RTL has no password KDF.** `System.Hash` has MD5, SHA1, SHA2 (HMAC included), BobJenkins and FNV
    only: no PBKDF2, bcrypt, scrypt, Argon2, SHA3, HKDF or constant-time compare. `THashSHA2.GetHashString(Salt + Password)`
    is a fast hash: billions of guesses per second. Use `Pbkdf2Sha256` (`reference/crypto-code.md`).
+   **In a DelphiMVCFramework project use the framework's functions instead** (`MVCFramework.Crypt.Utils`, 3.5):
+   `PBKDF2(Password, Salt, Iterations, KeyLength, pbhSHA256)` (the `TMVCPBKDF2Hash` overload, over `System.Hash`,
+   no OpenSSL) and `RandomBytes(Count)` (OS CSPRNG) for the salt. Not the older overload without the hash argument:
+   its default PRF is SHA-1, SHA-256 there needs OpenSSL 1.0.2, and Indy's HMAC replaces an empty password with a
+   random key. The helpers in this skill stay the answer for code without the framework.
 2. **`Random`, `Randomize` and `THash.GetRandomString` are predictable.** `RandSeed` is a 32-bit `Integer`; the same
    seed gives the same "random" string. Never for tokens, salts, keys or session ids. Use `RandomBytes` (`BCryptGenRandom`).
 3. **`Winapi.Windows` declares none of** `BCryptGenRandom`, `CryptGenRandom`, `SecureZeroMemory`,

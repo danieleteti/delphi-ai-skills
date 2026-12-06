@@ -459,7 +459,10 @@ Never build that list from the request's own `Origin` header — that turns it b
   `lEngine.Use(RateLimitHTTPFilter(60, 60))`, or `RateLimitRedisHTTPFilter` when you run more than one instance.
   Register it **before** the authentication bundle: its login answers before every filter registered after it.
 - **Hash passwords** with bcrypt/scrypt/Argon2 and a per-user salt. Never MD5/SHA-1, never plain, never a
-  reversible cipher. Compare in constant time.
+  reversible cipher. Compare in constant time. What the framework ships (`MVCFramework.Crypt.Utils`):
+  `PBKDF2(TEncoding.UTF8.GetBytes(lPwd), lSalt, 600000, 32, pbhSHA256)` with `lSalt := RandomBytes(16)`; store
+  the iteration count with the hash so it can be raised later. Use this `TMVCPBKDF2Hash` overload, not the older one
+  without the hash argument (SHA-1 by default, OpenSSL 1.0.2 for SHA-256).
 - **Timing-safe comparison** for tokens and API keys — a `=` on strings leaks length and prefix.
 - Do not disable TLS certificate validation in the REST client "to make it work".
 
