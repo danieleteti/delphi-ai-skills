@@ -195,7 +195,7 @@ by hand: never declare the model inside a controller or a service unit.
 ```
 MyProject/
 ├── MyProject.dpr              # Boot, RegisterServices, then RunServer — Indy Direct, no WebModule
-├── BootConfigU.pas            # dotEnv + LoggerPro + profiler setup (do not modify)
+├── BootConfigU.pas            # Boot: dotEnv, LoggerPro, profiler; edit the Config* bodies, keep Boot's order
 ├── EngineConfigU.pas          # ConfigureEngine() — add controllers/filters HERE
 ├── ServicesU.pas              # RegisterServices — add DI registrations HERE (on by default)
 ├── Controllers.HomeU.pas      # Home controller — always there, keep it
@@ -204,6 +204,24 @@ MyProject/
 
 The `.dpr` already contains the correct Indy Direct bootstrap. Leave it alone unless the task is
 specifically about hosting.
+
+### BootConfigU.pas: what to edit and what to keep
+
+`Boot` runs `ConfigDotEnv`, `ConfigLogger`, `ConfigProfiler` (plus `TemplateProContextConfigure` in a web
+preset). The bodies are meant to be edited:
+
+- **`ConfigLogger`**: the LoggerPro sinks. Add, remove or tune appenders here (`reference/logging.md`). This is
+  where a log file, a JSON-lines file, a filtered sink or a database appender goes.
+- **`ConfigDotEnv`**: the profiles (`UseProfile`) and the strategy (`reference/dotenv.md`).
+- **`ConfigProfiler`**: the action profiler thresholds, read from `.env`.
+
+Keep, because the order is load-bearing:
+
+- `Boot` is called once, before any `LogI`/`LogW`/`LogE`, and dotEnv is configured before the logger.
+- `ConfigDotEnv` has **no** `.UseLogger`: `SetDefaultLogger` (`MVCFramework.Logger`) is ignored once a default
+  logger exists, and the dotEnv fallback would create one by logging first. The configured logger would then
+  never be installed.
+- `ConfigLogger` ends with `SetDefaultLogger(lBuilder.Build)`: build once, install once.
 
 ### EngineConfigU.pas — where to add controllers
 
@@ -229,7 +247,8 @@ task needs it.
 
 | File | Read it when the task involves |
 |------|-------------------------------|
-| `reference/servers.md` | Bootstrapping the engine: Indy Direct (default), HTTP.sys, WebBroker/ISAPI/Apache, `IMVCServer`, FireDAC connection setup |
+| `reference/servers.md` | Bootstrapping the engine: Indy Direct (default), HTTP.sys, WebBroker/ISAPI/Apache, `IMVCServer`, HTTPS with TaurusTLS (and a TLS configurator of your own), FireDAC connection setup |
+| `reference/logging.md` | LoggerPro: the builder in `ConfigLogger` (`BootConfigU.pas`), sinks, per-sink filters, install-once rule |
 | `reference/dotenv.md` | Configuration: the `Boot`/`dotEnvConfigure` pattern, profiles, precedence, `.env` syntax and expressions, the keys wizard projects use, secrets |
 | `reference/activerecord.md` | Entities and the ORM: `TMVCActiveRecord`, mapping attributes, CRUD, RQL, named queries, hooks, soft delete, audit columns, optimistic locking, master-detail, the connection middleware, and the automatic REST CRUD controller |
 | `reference/di-and-repository.md` | The service container (`DefaultMVCServiceContainer`, `[MVCInject]`) and `IMVCRepository<T>` |
