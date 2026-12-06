@@ -157,7 +157,7 @@ Result := Result and not IsReservedMethodName(RTTIMethod.Name);
 |------|--------|
 | Visibility | **`public` only.** `published` is `mvPublished`, not `mvPublic` — a `published` method is **not** callable. `private`/`protected`/`strict private` are not callable either. |
 | Kind | `function` or `procedure`. Constructors, destructors and properties are not callable. |
-| Reserved names | `OnBeforeRoutingHook`, `OnBeforeCallHook`, `OnAfterCallHook` can never be invoked remotely. |
+| Reserved names | `OnBeforeParseHook`, `OnBeforeRoutingHook`, `OnBeforeCallHook`, `OnAfterCallHook` can never be invoked remotely. |
 | Name matching | Case-insensitive (`SameText`). The samples send `'subtract'` for `function Subtract`. |
 | Overloads | The lookup returns the **first** match by name. Do not overload an invokable method. |
 | `function` vs `procedure` | Not cosmetic — see §5. A `function` can only be called as a request; a `procedure` only as a notification. |
@@ -431,11 +431,12 @@ are sent with the code and message you chose, and `EMVCDeserializationException`
 
 ## 7. Hooks
 
-Declare any of these three on the published class. The names are matched by RTTI and are **exact** —
-`OnBeforeRoutingHook`, `OnBeforeCallHook`, `OnAfterCallHook`. The signature is fixed; a wrong one raises
+Declare any of these four on the published class. The names are matched by RTTI and are **exact**:
+`OnBeforeParseHook`, `OnBeforeRoutingHook`, `OnBeforeCallHook`, `OnAfterCallHook`. The signature is fixed; a wrong one raises
 `EMVCJSONRPCException` at call time rather than being ignored:
 
 ```delphi
+procedure OnBeforeParseHook(const Context: TWebContext; const JSON: TJDOJsonObject);   // JSON is always nil
 procedure OnBeforeRoutingHook(const Context: TWebContext; const JSON: TJDOJsonObject);
 procedure OnBeforeCallHook(const Context: TWebContext; const JSONRequest: TJDOJsonObject);
 procedure OnAfterCallHook(const Context: TWebContext; const JSONResponse: TJDOJsonObject);
@@ -445,6 +446,7 @@ Both parameters must be `const`, the method must be a `procedure`, and there mus
 
 | Hook | When | Notes |
 |------|------|-------|
+| `OnBeforeParseHook` | first, **before the body is read** | `JSON` is `nil`. For checks that need only the request (verb, `Origin`, client IP, headers), so they also run when the body is not valid JSON. Raise to refuse; when the class has `OnAfterCallHook`, it runs for that error too |
 | `OnBeforeRoutingHook` | after the payload is parsed, **before** the method is resolved | receives the raw request JSON; the method name is re-read from it afterwards, so the hook can remap `method` |
 | `OnBeforeCallHook` | after parameters are bound, immediately before the invoke | receives the request JSON; raise `EMVCJSONRPCError` here to reject the call |
 | `OnAfterCallHook` | after the call, **including on error** | receives the response JSON — **`nil` for a notification**; always test `if Assigned(JSONResponse)` |
