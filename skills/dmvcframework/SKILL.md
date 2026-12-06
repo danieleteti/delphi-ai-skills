@@ -244,7 +244,7 @@ Related skills: **`dmvcframework-minimal-api`** (lambda routes, no controller cl
 ## Core Principles
 
 - **Attribute-driven routing** — routes live on controller methods via attributes, no config files
-- **Functional actions** — controller actions are **always `function`**, never `procedure + Render(...)`. Return the data or an `IMVCResponse`; the framework serializes it automatically. **Exception:** SSE/streaming actions that write directly to the socket may use `procedure`.
+- **Functional actions**: controller actions are **always `function`**, never `procedure + Render(...)`. Return the data or an `IMVCResponse`; the framework serializes it automatically. **Exception:** an action that streams through a socket writer (`TMVCSSEWriter` and the other writers of `MVCFramework.SSE.Writer`) is a `procedure`.
 - **Result ownership** — the framework frees the object you return. `ToFree<T>` is only for *extra* objects allocated in the action that you do NOT return (never `Result := ToFree(...)` → double free)
 - **ActiveRecord ORM** — entities inherit `TMVCActiveRecord`, fields mapped with attributes
 - **Filter chain** — cross-cutting concerns (CORS, JWT, auth, compression) added as filters in `ConfigureEngine`
@@ -376,7 +376,8 @@ end.
 
 `procedure` (no return value) is acceptable only when the action does not produce a serialized body:
 - **Redirects** in web controllers — `Redirect('/people');`
-- **SSE** — but do not hand-roll it: inherit `TMVCSSEController` (see `reference/sse.md`).
+- **Streaming with a socket writer**: `TMVCSSEWriter` (one SSE stream per request) and its siblings for NDJSON,
+  JSON array and CSV. For many clients on a channel, inherit `TMVCSSEController` instead. Which one: `reference/sse.md`.
 
 Everything else **must** be a `function`.
 

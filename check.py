@@ -64,6 +64,11 @@ ALLOW = {
     'ICustomerService', 'TCustomerService', 'IProductService', 'TProductService',
     'TProductIn', 'TProductsController', 'TUsersController', 'TOrderLine',
     'TMyTests', 'TOrdersTests', 'TSecureTests',
+    'TPatrol', 'TJobsController', 'TMySession',
+    # the entity generator lives in tools/entitygenerator (MVCEntGen.dpr), outside the trees scanned above
+    'MVCEntGen',
+    # TaurusTLS, an external library outside every tree above (TaurusTLS.pas, 1.1): read before adding
+    'TLSv1_3',
     # a frame of the example stack trace in exewatch-delphi/reference/server-and-targets.md
     'TTestController',
     # names dmvcframework-mcp says do NOT exist (other MCP SDKs' spellings agents reach for)
