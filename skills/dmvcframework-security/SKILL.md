@@ -162,9 +162,22 @@ The same rule applies to `GetOneByWhere`, `GetFirstByWhere`, `Select`, `SelectOn
 **the SQL string is a constant; user data goes in the params array.**
 
 **RQL from the client** (`?rql=...`) is a real feature and a real surface. RQL is parsed, not concatenated,
-so it will not smuggle SQL — but it lets the caller filter on **any mapped column** and page as deep as they
-like. Treat it as a query API: only expose it on resources where every column is safe to filter on, always
-combine it with the caller's ownership scope, and keep `MaxRecordCount` bounded.
+so it will not smuggle SQL, but it lets the caller filter and sort on columns, and page as deep as they like.
+Which columns: by default **not only the mapped ones**. `TRQLCompiler.AllowUnmappedRQLFields`
+(`MVCFramework.RQL.Parser`) is `True` in 3.5, so a name the entity does not declare goes into the SQL as a column
+name (a one-time `LogW` reports the first one). A caller can then filter on a column you left out of the entity on
+purpose. Set it to `False` once at startup (a class var, so process-wide: in `Boot`, or in the `.dpr` before the
+server starts) and an undeclared name raises `ERQLException` instead (a 400 from the ActiveRecord controller):
+
+```delphi
+TRQLCompiler.AllowUnmappedRQLFields := False;   // only the fields the entity declares reach the SQL
+```
+
+The recommended setting is `False`. What it breaks: RQL over a view or a partially mapped table on an undeclared
+column, and, per the comment on the class var in the framework source, the `[MVCSoftDeleted]` RQL filter (it
+names the database column). If you rely on either, keep `True` and expose RQL only on entities whose table holds
+nothing secret. Either way treat RQL as a query API: only on resources where every column is safe to filter on,
+always combined with the caller's ownership scope, with `MaxRecordCount` bounded.
 
 Column and table names can never be parameterized. If a sort field comes from the client, **allow-list it** —
 never interpolate it:

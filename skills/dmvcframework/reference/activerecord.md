@@ -743,9 +743,11 @@ begin
 end;
 ```
 
-RQL is parsed, not concatenated, so it cannot smuggle SQL — but it lets the caller filter on **any mapped
-column**. Only expose it where every column is safe to filter on, and always combine it with the caller's
-ownership scope (see the `dmvcframework-security` skill).
+RQL is parsed, not concatenated, so it cannot smuggle SQL, but it lets the caller filter on columns, and by
+default not only on mapped ones: with `TRQLCompiler.AllowUnmappedRQLFields = True` (the 3.5 default) an
+undeclared name reaches the SQL as a column name. Set it to `False` at startup unless you rely on unmapped columns
+(details and trade-offs in the `dmvcframework-security` skill). Only expose RQL where every column is safe to filter
+on, and always combine it with the caller's ownership scope.
 
 ---
 
