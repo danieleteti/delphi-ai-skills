@@ -19,14 +19,13 @@ describe a different release and that names may have changed. If you
 need a signature they do not cover, or you suspect the framework has moved on, **do not invent a name and do
 not answer from memory** — a plausible-but-wrong identifier costs the user a compile error and their trust.
 
-**The filter API arrived after 3.5.0-rc8.** `AEngine.Use(...)` (one verb for HTTP filters, endpoint filters and
+**The filter API is new in 3.5.0-silicon.** `AEngine.Use(...)` (one verb for HTTP filters, endpoint filters and
 filter bundles), the authentication bundles (`JWTAuthenticationBundle`, …), `FileServerBundle`, the session,
-ActiveRecord and request-guard filters, and the deprecation of the classic middleware come with the releases after
-rc8. On rc8 and earlier the engine registers an HTTP filter with `UseHTTPFilter` and has no engine-wide endpoint
-filter, the filter names have no `HTTPFilter`/`EndpointFilter` suffix, `JWT(...)`
-still takes the claims setup and the login URL, `MemorySession` takes two Booleans, the CORS HTTP filter is
-`CORSFilter` (`CORS` is the endpoint one), and most of the rest does not exist:
-there, write the classic middleware (`AddMiddleware`).
+ActiveRecord and request-guard filters, and the deprecation of the classic middleware. A 3.4 project has none of it:
+there, write the classic middleware (`AddMiddleware`). Code written against a pre-release build of 3.5 (before
+3.5.0-silicon) may show an earlier draft of the API: `UseHTTPFilter`, filter names without the
+`HTTPFilter`/`EndpointFilter` suffix, `JWT(...)` with the claims setup and the login URL, `MemorySession` with two
+Booleans, `CORSFilter`/`CORS`. Those names are gone; write the ones in this skill.
 
 Verify, in this order:
 
@@ -929,13 +928,13 @@ In `EngineConfigU.pas`: add `uses Controllers.Products;` and
 - **Nullable fields** — `NullableInt64`, `NullableString`, etc. from `MVCFramework.Nullables`; always check `.HasValue` before `.Value`
 - **Transactions** — `ActiveRecordHTTPFilter` (and the old `TMVCActiveRecordMiddleware`) opens a connection per request but does NOT auto-commit; wrap multi-step mutations in `StartTransaction/Commit/Rollback`
 - **CORS order** — `CORSHTTPFilter` goes BEFORE the authentication bundle so the `OPTIONS` preflight is answered without auth. `CORSEndpointFilter` (endpoint filter) runs only on a matched route and does not answer a preflight
-- **rc8 names** — `UseHTTPFilter(...)` and `JWT(handler, claimsSetup, secret, loginURL, ...)` were rc8 and are gone: write `AEngine.Use(...)` and `AEngine.Use(JWTAuthenticationBundle(handler, claimsSetup, secret, loginURL))` — login and check in one call
+- **Pre-release names**: `UseHTTPFilter(...)` and `JWT(handler, claimsSetup, secret, loginURL, ...)` come from builds before 3.5.0-silicon and are gone: write `AEngine.Use(...)` and `AEngine.Use(JWTAuthenticationBundle(handler, claimsSetup, secret, loginURL))`: login and check in one call
 - **`Use(ETagHTTPFilter)` without `()`** — E2250: a filter function without arguments needs its brackets inside `Use(...)`
 - **The same bundle twice** — on the engine twice, or on the engine and on a Minimal API group: `EMVCConfigException` at startup. Put it in one place
 - **Route conflicts**: two actions may share a path when the router can tell them apart: by `[MVCHTTPMethod]`, by `[MVCConsumes]`/`[MVCProduces]` (request `Content-Type`/`Accept`), or by the kind of a route parameter (`/($ID:int)` and `/($Day:date)` on the same position). See *Route parameter kinds* above
 - **SSE**: two supported ways, both Indy-based: `TMVCSSEWriter` for one stream per request (AI tokens, progress), `TMVCSSEController` + `SSEBroker` for channels pushed to many clients. Writing `text/event-stream` into `ResponseStream` buffers every event until the action ends (`reference/sse.md`)
 - **Validation trigger** — any class with ≥1 validator attribute is auto-validated on `[MVCFromBody]`; `TMVCValidatable` is needed only for `OnValidate`. Suppress with `[MVCFromBody(bvDoNotValidate)]`
-- **Validators read properties, not fields** (except ActiveRecord at save time); every validator but `MVCRequired` passes an empty value; `MVCRequired` always passes on `Integer`/`TDate`. Error keys are Delphi property names (`Email`, `Items[0].Name`). Minimal API 422 is ProblemDetails with an `errors` field → message object (after 3.5.0-rc7; before it, no per-field messages) — details in `reference/validation.md`
+- **Validators read properties, not fields** (except ActiveRecord at save time); every validator but `MVCRequired` passes an empty value; `MVCRequired` always passes on `Integer`/`TDate`. Error keys are Delphi property names (`Email`, `Items[0].Name`). Minimal API 422 is ProblemDetails with an `errors` field → message object: details in `reference/validation.md`
 - **`OnValidate` error keys are stored verbatim** — nothing converts them to the serialized name. Whatever string you pass to `AErrors.Add` is what the client sees; be consistent (the samples use the Delphi property name, e.g. `'EndDate'`)
 - **Soft delete — use `NullableTDateTime`** — the `[MVCSoftDeleted]` filter relies on `IS NULL`; a plain `TDateTime` defaults to `1899-12-30`, which would never be NULL
 - **`[MVCChangeTracking]` overhead** — allocates a CRC32 snapshot per tracked field; only apply to entities that are frequently partially updated

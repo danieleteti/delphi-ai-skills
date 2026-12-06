@@ -257,8 +257,8 @@ The Minimal API dispatcher renders any `EMVCException` through `ProblemDetails(.
 }
 ```
 
-`errors` arrived after 3.5.0-rc7. On rc7 and earlier the body stops at `instance`: the client learns *which*
-fields failed, not *why* — validate manually and return your own body (next section) when that matters.
+(The pre-release builds of 3.5.0, before 3.5.0-silicon, had no `errors`: the body stopped at `instance`. If an
+old project shows that shape, the framework is a pre-release; update it.)
 Binding failures are **400**, from two different exceptions: `EMVCMinimalAPI` for a route or query value
 that does not convert (a non-numeric segment), `EMVCException` from the serializer for a malformed JSON
 body. An endpoint filter that wants both catches `EMVCException` and checks `HTTPStatusCode`.
