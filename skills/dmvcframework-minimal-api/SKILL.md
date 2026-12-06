@@ -298,8 +298,7 @@ ProblemDetails(StatusCode, Title, Detail = '', Instance = '');
 - `Ok(TObject)` serializes and **frees** the object (`Owns = True`) — works for `TObjectList<T>`,
   entities, `TJsonObject`.
 - `Ok(string)` wraps the string as `{"message": "..."}`.
-- `ProblemDetails(...)` is the RFC 7807 object itself, sent as `application/problem+json` (on 3.5.0-rc7 and
-  earlier it came out wrapped in `{"data": ...}` as `application/json`).
+- `ProblemDetails(...)` is the RFC 7807 object itself, sent as `application/problem+json`.
 - **Records cannot be returned.** There is no `Ok(record)` overload — build a class or a `TJsonObject`.
 - The result is mutable: `Result := Ok(lData); Result.StatusCode := 201;`
 - HTML: `RenderView` (§7) for a template; `Html(const AHtml: string)` for a small fragment with no template
@@ -391,8 +390,10 @@ skill, *Filters*) · `MVCFramework.Filters.OIDC` — `OIDCAuthenticationBundle(T
 `MVCFramework.Filters.OpenAPI` — `OpenAPIHTTPFilter(Engine, Info, '/openapi.json')` /
 `OpenAPIHTTPFilter(Engine, Info, [Sources], '/openapi.json')` (your `IMVCOpenAPISource`s, after the routes and the
 controllers) · `MVCFramework.Filters.Swagger` — `SwaggerHTTPFilter(Engine, Info, URL, JWTDescription,
-Authentications = [], ...)`: with `JWTAuthenticationBundle` pass `[sauBearer]` (`TMVCSwaggerAuthentications`), because
-the filter finds a JWT on its own only in the deprecated middleware · `MVCFramework.Filters.Redis` — `RateLimitRedisHTTPFilter` ·
+Authentications = [], ...)`: it finds a `JWTAuthenticationBundle` on its own, engine-wide or on a group (the
+bearer scheme, plus the login operation when the bundle has a `LoginURL`), and the deprecated JWT middleware too.
+Pass `[sauBearer]` (`TMVCSwaggerAuthentications`) only for a JWT check it cannot see, such as a
+`JWTEndpointFilter` registered without the bundle · `MVCFramework.Filters.Redis`: `RateLimitRedisHTTPFilter` ·
 `MVCFramework.JWT.RefreshToken.Filters` — `RefreshTokenHTTPFilter` (the refresh endpoint alone, for a login of your own).
 
 **A login route of your own** (it issues the tokens itself): `TMVCJWTAuthenticationOptions` with `LoginURL := ''`
@@ -503,7 +504,6 @@ Page vs fragment: the handler above; the template pair, TemplatePro and HTMX are
 - Failure raises `EMVCValidationException` → rendered as RFC-7807 ProblemDetails with **422**
   (binding errors → **400**: `EMVCMinimalAPI` for a route/query value, `EMVCException` for malformed JSON). The body has `"detail": "Validation failed for fields:
   Email, FirstName"` plus an `"errors"` object with the per-field messages (`{"Email": "...", ...}`).
-  `errors` arrived after 3.5.0-rc7: on rc7 and earlier only `detail` is there.
 - Validators read **properties** of a class (fields of a record); on a `NullableXxx` property only
   `MVCRequired` checks anything.
 - HTML form posts (`Ctx.Request.ContentFields`) are not validated for you: copy the fields into an object,
@@ -585,12 +585,12 @@ end;
 | Freeing a bound arg / `TMVCFormFile.ContentStream` | Framework-owned. Do not free |
 | Object loaded, then `Update`/`Insert`/anything that can raise, then `Ok(x)` | Leaks on the exception: `Ok` owns it only once called. Wrap the stretch in `try ... except x.Free; raise; end` |
 | Adding a middleware after the first `MapXxx` | It will not run for minimal routes. Register middlewares first — better, write the filter: every classic middleware is deprecated in 3.5 |
-| `JWT(handler, claimsSetup, secret, '/login', ...)` | The rc8 name and signature, gone after rc8. Write `.Use(JWTAuthenticationBundle(handler, claimsSetup, secret, '/login'))`: the check on the group, the login on the engine, in one call |
-| `lEngine.UseHTTPFilter(...)` | The rc8 name. After rc8 it is `lEngine.Use(...)`, for HTTP filters, endpoint filters and bundles alike |
-| `CORSHTTPFilter(...)` on a group / `CORS(...)`, `CORSFilter(...)` | `CORSHTTPFilter` is the **HTTP** filter (answers the preflight, `lEngine.Use`); on a group it does not compile. The endpoint one is `CORSEndpointFilter`. In rc8 `CORSFilter` was the HTTP filter and `CORS` the endpoint one |
+| `JWT(handler, claimsSetup, secret, '/login', ...)` | A pre-release name (before 3.5.0-silicon), gone in the release. Write `.Use(JWTAuthenticationBundle(handler, claimsSetup, secret, '/login'))`: the check on the group, the login on the engine, in one call |
+| `lEngine.UseHTTPFilter(...)` | A pre-release name (before 3.5.0-silicon). It is `lEngine.Use(...)`, for HTTP filters, endpoint filters and bundles alike |
+| `CORSHTTPFilter(...)` on a group / `CORS(...)`, `CORSFilter(...)` | `CORSHTTPFilter` is the **HTTP** filter (answers the preflight, `lEngine.Use`); on a group it does not compile. The endpoint one is `CORSEndpointFilter`. In the pre-release builds before 3.5.0-silicon `CORSFilter` was the HTTP filter and `CORS` the endpoint one |
 | `Use(AuthorizeEndpointFilter)` | E2250: a filter function without arguments needs `()` |
 | The same bundle on the engine and on a group | `EMVCConfigException` at startup: the check would run twice on the group. Put it in one place |
-| `MemorySession(30, True, lSecure)` | The rc8 form. The cookie flags are now a set: `MemorySessionEndpointFilter(30, [scfHttpOnly, scfSecure])` or `SessionCookieFlags(lSecure)` |
+| `MemorySession(30, True, lSecure)` | A pre-release form (before 3.5.0-silicon). The cookie flags are now a set: `MemorySessionEndpointFilter(30, [scfHttpOnly, scfSecure])` or `SessionCookieFlags(lSecure)` |
 | `procedure` handler | Handlers are always `function ... : IMVCResponse` |
 
 ---
