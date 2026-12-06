@@ -252,7 +252,11 @@ task needs it.
 | `reference/activerecord.md` | Entities and the ORM: `TMVCActiveRecord`, mapping attributes, composite primary keys, CRUD, RQL, named queries, hooks, soft delete, audit columns, optimistic locking, master-detail, the connection middleware, the automatic REST CRUD controller, UniDAC, the `MVCEntGen` entity generator |
 | `reference/di-and-repository.md` | The service container (`DefaultMVCServiceContainer`, `[MVCInject]`) and `IMVCRepository<T>` |
 | `reference/validation.md` | Every validator attribute with its parameters, when validation fires (controller, Minimal API, records, forms, ActiveRecord), error keys, the 422 body, manual validation, HTML form re-render with errors, custom validators, cross-field rules |
-| `reference/sse.md` | Server-Sent Events: `TMVCSSEController`, `SSEBroker` |
+| `reference/sse.md` | Server-Sent Events and streamed responses: `TMVCSSEWriter` (one stream per request) vs `TMVCSSEController` + `SSEBroker` (channels, many clients), `StreamItems`/`StreamEach`, `AsCSV` |
+| `reference/websocket.md` | `TMVCWebSocketServer` (a second listener beside the engine), groups, limits, what is not built in (rate limit, auth, TLS), the Delphi `TMVCWebSocketClient` |
+| `reference/oidc.md` | OpenID Connect sign-in with `OIDCAuthenticationBundle`: `TMVCOIDCOptions`, PKCE default, JWKS verification, roles and `LoggedUser` |
+| `reference/openapi.md` | API documentation: `OpenAPIHTTPFilter` vs `SwaggerHTTPFilter`, the `MVCSwag*` attributes on actions and models |
+| `reference/rest-client.md` | Calling a REST API from Delphi: `IMVCRESTClient` and the typed `TRESTAdapter<T>` |
 
 Related skills: **`dmvcframework-minimal-api`** (lambda routes, no controller class) ·
 **`dmvcframework-webapp`** (TemplatePro views + HTMX) · **`dmvcframework-testing`** (DUnitX integration tests).
