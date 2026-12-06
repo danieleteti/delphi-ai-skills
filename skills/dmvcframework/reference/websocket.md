@@ -54,10 +54,11 @@ end;
 - On by default: `HandshakeTimeoutMs` (5000), `MaxHandshakeHeaders` (64), `MaxPayloadLength` (16 MB, checked
   before the buffer is allocated), `FrameReadTimeoutMs` (30000, only once a frame has started: idle clients are not
   dropped). 0 switches each off.
-- **No message rate limit on `TMVCWebSocketServer`.** The per-connection token bucket (`MaxMessagesPerSecond` = 30,
-  `MaxBytesPerSecond` = 100 KB, 0 = off) belongs to `TMVCWebSocketConnectionManager`
-  (`MVCFramework.WebSocket.ConnectionManager`), which `TMVCWebSocketServer` does not use. Throttle in `OnMessage`
-  yourself if a client may flood.
+- **Inbound rate limit, on by default.** `TMVCWebSocketServer.MaxMessagesPerSecond` (30) and `MaxBytesPerSecond`
+  (102400) set a per-connection token bucket on what the client sends (bursts up to twice that; every frame but
+  Close counts). Read when the client connects; 0 in either, before `Active := True`, turns it off. Over the limit
+  the server sends Close 1008 (Policy Violation) and drops the client; `OnClientDisconnect` still runs. Raise the
+  limits for clients that stream; do not add a second throttle in `OnMessage`.
 - No authentication is built in. Check in `OnClientConnect`: the `Origin` and the credentials of the upgrade request
   are in `HandshakeHeaders` (a browser cannot set custom headers on a WebSocket: use a cookie or a short-lived token
   in the query string, never a long-lived one). Refuse with `AClient.Disconnect` or `EMVCWebSocketDisconnect`.
