@@ -390,12 +390,50 @@ Everything else **must** be a `function`.
 | `[MVCPath]` | Map to controller base path | `[MVCPath]` → `/myresources` |
 | `[MVCPath('/($id)')]` | URL parameter | `/myresources/42` |
 | `[MVCPath('/search')]` | Sub-path | `/myresources/search` |
-| `[MVCHTTPMethod([httpGET])]` | Allowed HTTP methods | `httpGET, httpPOST, httpPUT, httpDELETE, httpPATCH` |
+| `[MVCHTTPMethod([httpGET])]` | Allowed HTTP methods | `httpGET, httpPOST, httpPUT, httpDELETE, httpPATCH`, `httpQUERY` |
 | `[MVCProduces(TMVCMediaType.APPLICATION_JSON)]` | Response content type | optional — JSON is default |
 | `[MVCConsumes(TMVCMediaType.APPLICATION_JSON)]` | Expected request type | optional |
 | `[MVCDoc('description')]` | Swagger/OpenAPI doc string | any string |
 | `[MVCRequiresAuthentication]` | Requires authenticated user — read by `TRoleBasedAuthHandler`; a handler of your own decides in `OnRequest` | on method or class |
 | `[MVCRequiresRole('admin')]` | Requires a role. **Not in `MVCFramework`** — it is `MVCRequiresRoleAttribute` in `MVCFramework.Middleware.Authentication.RoleBasedAuthHandler`, and it is enforced **only** by that unit's `TRoleBasedAuthHandler`, passed as the handler of the authentication filter (`CustomAuth`, `JWT`). Without it, it silently does nothing | on method or class |
+
+### Route parameter kinds
+
+A placeholder may declare a kind after a colon: `/($ID:int)`. The kind is part of the **match**, not of the
+conversion: a segment of another shape does not fit the route and the router tries the next candidate; if none
+fits, the answer is 404 (a plain `($ID)` that cannot be converted gives 400 instead). That is how two actions
+share one position:
+
+```delphi
+[MVCPath('/($HeroID:int)')]
+[MVCHTTPMethod([httpGET])]
+function GetHeroPatrols(const HeroID: Integer): TObjectList<TPatrol>;
+
+[MVCPath('/($Day:date)')]                  // /api/patrols/2026-10-25 lands here, /api/patrols/2 above
+[MVCHTTPMethod([httpGET])]
+function GetPatrolsOn(const Day: TDate): TObjectList<TPatrol>;
+```
+
+The kinds (`MVCRouteParamOfKind` in `MVCFramework.Router`): `int`, `int64` (optional `-` and digits only: `0x10`,
+`$10` do not match), `float` (dot decimal, any locale), `bool` (`true`/`false`/`1`/`0`), `guid` (braces optional),
+`date` (`yyyy-mm-dd`), `time` (`hh:nn` or `hh:nn:ss`), `datetime` (ISO 8601 `yyyy-mm-ddThh:nn:ss`, optional
+fraction and offset; send `+` as `%2B`), `sqids` (decodes a Sqids string to the integer the action receives). The
+same list serves Minimal API routes, which also accept the catch-all `($Rest:*)` as last segment; in a controller
+route `:*`, an unknown kind or a nameless placeholder raises `EMVCException` when the controller is registered, so
+the server does not start. Parameters bind to action arguments by name.
+
+`httpQUERY` (`MVCFramework.Commons`) is the HTTP QUERY method: safe and idempotent like GET, but with a body, for
+search criteria too rich for a query string (`samples/routing`, `SearchCustomersUsingQuery`):
+
+```delphi
+[MVCPath('/customers/searches')]
+[MVCHTTPMethod([httpQUERY])]
+[MVCConsumes(TMVCMediaType.APPLICATION_JSON)]
+function SearchCustomers(const [MVCFromBody] Criteria: TCustomerSearch): TObjectList<TCustomer>;
+```
+
+Treat it like POST for CSRF (it carries a body and a same-origin request is not preflighted). Cross-origin callers
+need `QUERY` in the CORS allowed methods: the default list of `CORSHTTPFilter` does not include it.
 
 ---
 
@@ -875,8 +913,8 @@ In `EngineConfigU.pas`: add `uses Controllers.Products;` and
 - **rc8 names** — `UseHTTPFilter(...)` and `JWT(handler, claimsSetup, secret, loginURL, ...)` were rc8 and are gone: write `AEngine.Use(...)` and `AEngine.Use(JWTAuthenticationBundle(handler, claimsSetup, secret, loginURL))` — login and check in one call
 - **`Use(ETagHTTPFilter)` without `()`** — E2250: a filter function without arguments needs its brackets inside `Use(...)`
 - **The same bundle twice** — on the engine twice, or on the engine and on a Minimal API group: `EMVCConfigException` at startup. Put it in one place
-- **Route conflicts** — two actions on the same path must differ only in `[MVCHTTPMethod]`
-- **SSE** — never hand-roll the stream; inherit `TMVCSSEController` and override its hooks (`reference/sse.md`)
+- **Route conflicts**: two actions may share a path when the router can tell them apart: by `[MVCHTTPMethod]`, by `[MVCConsumes]`/`[MVCProduces]` (request `Content-Type`/`Accept`), or by the kind of a route parameter (`/($ID:int)` and `/($Day:date)` on the same position). See *Route parameter kinds* above
+- **SSE**: two supported ways, both Indy-based: `TMVCSSEWriter` for one stream per request (AI tokens, progress), `TMVCSSEController` + `SSEBroker` for channels pushed to many clients. Writing `text/event-stream` into `ResponseStream` buffers every event until the action ends (`reference/sse.md`)
 - **Validation trigger** — any class with ≥1 validator attribute is auto-validated on `[MVCFromBody]`; `TMVCValidatable` is needed only for `OnValidate`. Suppress with `[MVCFromBody(bvDoNotValidate)]`
 - **Validators read properties, not fields** (except ActiveRecord at save time); every validator but `MVCRequired` passes an empty value; `MVCRequired` always passes on `Integer`/`TDate`. Error keys are Delphi property names (`Email`, `Items[0].Name`). Minimal API 422 is ProblemDetails with an `errors` field → message object (after 3.5.0-rc7; before it, no per-field messages) — details in `reference/validation.md`
 - **`OnValidate` error keys are stored verbatim** — nothing converts them to the serialized name. Whatever string you pass to `AErrors.Add` is what the client sees; be consistent (the samples use the Delphi property name, e.g. `'EndDate'`)
