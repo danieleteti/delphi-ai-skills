@@ -104,6 +104,85 @@ end;
 
 ---
 
-Samples: `samples/sse/`, `samples/sse_chat/`.
+## 3. `StreamItems` / `StreamEach`: a `function` that streams
+
+Declared on `TMVCController` in `MVCFramework` (no extra unit unless you name the type
+`TMVCStreamedResponse` elsewhere). The engine asks for the next item only after the previous one is on the
+socket, so the whole list never exists in memory. The format follows the request's `Accept`: a JSON array by
+default, `application/x-ndjson`, or `text/event-stream` (one `data:` event per item).
+
+```delphi
+// PULL: return True with AItem filled, False at the end
+function TPeopleController.GetAll: TMVCStreamedResponse;
+var
+  lQry: TFDQuery;
+begin
+  lQry := OpenPeopleCursor;                     // your forward-only query
+  Result := StreamItems<TPerson>(
+    function(out AItem: TPerson): Boolean
+    begin
+      Result := not lQry.Eof;
+      if Result then
+      begin
+        AItem := PersonFromRow(lQry);
+        lQry.Next;
+      end;
+    end,
+    True,                                       // AOwnsItems: each item freed after it is written
+    procedure begin lQry.Free; end);            // AOnDone: runs once, also on disconnect or error
+end;
+
+// PUSH: a loop that yields; AYield returns False once the client is gone
+function TPeopleController.GetEach: TMVCStreamedResponse;
+begin
+  Result := StreamEach<TPerson>(
+    procedure(const AYield: TMVCYield<TPerson>)
+    var
+      I: Integer;
+    begin
+      for I := 1 to 100 do
+        if not AYield(TPerson.Create(I, 'Person ' + IntToStr(I))) then
+          Exit;
+    end);
+end;
+```
+
+- Signatures: `StreamItems<T: class>(ANext: TMVCItemSource<T>; AOwnsItems = True; AOnDone: TProc = nil)`, an
+  overload taking an `IEnumerable<T>` in place of `ANext`, and `StreamEach<T: class>(AProducer:
+  TMVCItemProducer<T>; AOwnsItems = True; AOnDone = nil)`. Pass `AOwnsItems = False` when the source owns the items.
+- `StreamDataSet(ADataSet, ANameCase = ncLowerCase, AOwnsDataSet = True)` is the dataset form (JSON array, or
+  NDJSON on `Accept: application/x-ndjson`). Iteration is forward-only, so a unidirectional cursor works
+  (`TMVCActiveRecord.SelectUnidirectionalDataSet`).
+- Never return a `TMVCStreamedResponse` on a WebBroker project: it answers 501 before any byte.
+- Errors: before the first item, a normal error response. After it, the body is truncated, the error is logged
+  and the connection closes.
+- `TMVCRESTClient` buffers the whole response, so a Delphi client sees no benefit from it; `THTTPClient.Get(url,
+  stream)` reads as it arrives (`samples/streamed_array_client`).
 
 ---
+
+## CSV from a dataset: `AsCSV`
+
+Not streaming, but the usual companion of the export endpoints above. `MVCFramework.DataSet.Utils` adds to every
+`TDataSet` `AsCSV(Settings): string`, `AsCSVStream(Settings, Stream)` and `AsCSVFile(Settings, FileName)`. The
+settings record `TMVCCSVExportSettings` has three presets: `Default` (comma, dot decimal), `Excel` (semicolon,
+comma decimal, strings quoted) and `RFC4180` (CRLF line endings).
+
+```delphi
+uses MVCFramework.DataSet.Utils;
+
+[MVCPath('/people.csv')]
+[MVCHTTPMethod([httpGET])]
+[MVCProduces(TMVCMediaType.TEXT_CSV)]
+function GetPeopleCSV: string;
+
+function TPeopleController.GetPeopleCSV: string;
+begin
+  // not returned, so ToFree; the explicit <TDataSet> picks the function overload
+  var lQry := ToFree<TDataSet>(TMVCActiveRecord.SelectDataSet('SELECT * FROM people ORDER BY id', []));
+  Result := lQry.AsCSV(TMVCCSVExportSettings.Default);
+end;
+```
+
+The string is built in memory: for a large export use `TMVCCSVWriter` (section 1) instead. Sample:
+`samples/renders` (`GetPeopleAsCSV_AsFunction`).
