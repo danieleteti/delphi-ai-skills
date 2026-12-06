@@ -325,6 +325,18 @@ A posted form is **not** validated automatically (only `[MVCFromBody]` is). The 
    Context.Request.ContentFields` (shows what was typed), `ViewData['formErrors'] := lErrors`, render the same
    view with status 422 (`TMVCHTMLResponse` with `StatusCode := HTTP_STATUS.UnprocessableEntity`).
 
+The sample submits a plain HTML form, so the browser shows the 422 page. **With `hx-post` it does not:** htmx 2
+swaps nothing for a 4xx/5xx by default (its `responseHandling` has `{code:"[45]..", swap:false, error:true}`), and
+the user sees no error. Keep the 422 and tell htmx to swap it, once in the layout `<head>`:
+
+```html
+<meta name="htmx-config" content='{"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"422","swap":true},{"code":"[45]..","swap":false,"error":true},{"code":"...","swap":false}]}'>
+```
+
+The entries are tried in order, so `422` goes before `[45]..`. For a different target on error, the
+response-targets extension (`hx-target-422`) is in the `htmx-skill`. Do not answer 200 to make htmx swap: the
+status is what tests and API clients read.
+
 `MVCRequired` passes on `Integer`/`TDate` (0 is a value): parse those fields yourself and add a message when
 the text does not convert. Full code (controller and Minimal API): the `dmvcframework` skill,
 `reference/validation.md`, "HTML form post".
