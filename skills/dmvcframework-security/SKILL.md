@@ -466,6 +466,48 @@ Never build that list from the request's own `Origin` header — that turns it b
 - **Timing-safe comparison** for tokens and API keys — a `=` on strings leaks length and prefix.
 - Do not disable TLS certificate validation in the REST client "to make it work".
 
+### Client IP behind a proxy
+
+`Context.Request.ClientIp` is what the rate limiter, the API guard and your audit log key on. By default it is the
+**socket peer**: `X-Forwarded-For` and `X-Real-IP` are ignored, because any client can write them. Behind a reverse
+proxy (IIS ARR, nginx, a load balancer) every request then has the proxy's address, and one rate-limit bucket
+covers all your users. Only when a proxy that sets those headers really is in front, turn them on once at startup
+(globals of `MVCFramework.Commons`):
+
+```delphi
+MVCTrustProxyForwardedHeaders := dotEnv.Env('dmvc.trust_proxy', False);   // default False
+MVCTrustedProxyCount := 1;   // proxies that append to X-Forwarded-For; 2 behind a CDN plus a reverse proxy
+```
+
+Of `X-Forwarded-For` only the last `MVCTrustedProxyCount` hops are trusted; the client is the first of those. Turned
+on with no proxy in front, any caller picks its own IP: a rate-limit bypass and a forged audit trail.
+`Context.Request.PeerIp` is always the socket peer. The `.env` key above is an example, not a wizard key.
+
+### APIGuard: block an IP that misbehaves
+
+`APIGuardHTTPFilter` (`MVCFramework.Filters.APIGuard`) watches each client IP and blocks it (403) when a rule trips:
+`Scan` (404/405 bursts), `BruteForce` (401/403), `Flood`, `Injection` (probe signatures), `BadAgent` (known attack
+tools), plus rules of your own (`AddRule`). Register it **first**, so it sees every request and every final status.
+The wizard generates it as one guard per process (`EnsureProcessState` in `EngineConfigU.pas`); by hand:
+
+```delphi
+uses MVCFramework.Filters.APIGuard;
+
+lGuard := TMVCAPIGuard.Create(TMVCAPIGuardFileStorage.Create(TPath.Combine(AppPath, 'blacklist.txt')));
+lGuard.BruteForce.Configure(5, 300, 3600).OnPaths(['/auth']);   // threshold, window s, block s (0 = permanent)
+lGuard.AddWhitelistIP('10.0.0.5');                               // never blocked
+AEngine.Use(APIGuardHTTPFilter(lGuard));                         // the filter owns the guard from here on
+```
+
+- The blacklist lives in memory unless you pass a storage (`TMVCAPIGuardFileStorage`, or
+  `TMVCAPIGuardFireDACStorage` in `MVCFramework.Filters.APIGuard.FireDAC`); `AuditLog` records the block events.
+- `GET /api-guard/status` reports counters and blocked IPs to the monitor IPs only (loopback by default;
+  `AddMonitorIP`). Pass `''` as the second argument of `TMVCAPIGuard.Create` to switch it off.
+- Behind a proxy the guard sees the proxy's address: set `MVCTrustProxyForwardedHeaders` (above) **and**
+  `lGuard.UseClientIp := True`.
+- An ISAPI or Apache library calls `(lGuard as TMVCAPIGuard).Shutdown` before it is unloaded.
+- Sample: `samples/filters_apiguard`; guide: `docs/apiguard_filter.md` in the framework repository.
+
 ---
 
 ## 12. Checklist before an endpoint ships
