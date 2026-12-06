@@ -57,8 +57,9 @@ EnterInShutdownState;
 lServer.Stop;
 ```
 
-`IMVCServer` also exposes `IsRunning`, and HTTPS through its own certificate properties — never configure
-TLS on the Indy component by hand.
+`IMVCServer` also exposes `IsRunning`, and HTTPS through its own certificate properties and an
+`HTTPSConfigurator` (see *HTTPS* below). Configure TLS through the configurator, not by creating an IOHandler on
+the Indy component somewhere else in the code.
 
 **For a new standalone server: no WebModule, no `.dfm`, no `Web.HTTPApp`.** Introducing a `TWebModule` there
 means you have taken a wrong turn.
@@ -79,6 +80,68 @@ Needs admin rights, or a URL reservation made once:
 ```
 netsh http add urlacl url=http://+:8080/ user=DOMAIN\myuser
 ```
+
+---
+
+## HTTPS on Indy Direct (TaurusTLS)
+
+The framework's TLS stack for Indy is **TaurusTLS**, an external library: it is not shipped with
+DelphiMVCFramework. Get it from https://github.com/TaurusTLS-Developers/TaurusTLS (or GetIt), add its `Source`
+folder to the search path, and put the OpenSSL **3.x** DLLs (libcrypto and libssl, for the platform you build)
+next to the executable or in the `PATH`. TaurusTLS 1.1 dropped OpenSSL 1.1.1.
+
+The wizard writes this when you pick HTTPS; by hand it is the same four lines plus the unit:
+
+```delphi
+uses MVCFramework.Server.HTTPS.TaurusTLS;   // only in projects that serve HTTPS
+
+lServer := TMVCServerFactory.CreateIndyDirect(lEngine);
+lServer.HTTPSConfigurator := TaurusTLSIndyConfigurator();
+lServer.UseHTTPS := True;
+lServer.CertFile := dotEnv.Env('https.cert.cacert', 'certificates\localhost.crt');
+lServer.KeyFile := dotEnv.Env('https.cert.privkey', 'certificates\localhost.key');
+lServer.CertPassword := dotEnv.Env('https.cert.password', '');
+lServer.RunAndWait(APort);
+```
+
+`TaurusTLSIndyConfigurator` loads OpenSSL (it raises at startup when the DLLs are missing), builds a
+`TTaurusTLSServerIOHandler` from `CertFile`/`KeyFile`/`RootCertFile`/`CertPassword` and installs it on the Indy
+server. `TaurusTLSWebBrokerConfigurator` does the same for a server from `CreateWebBroker`. On HTTP.sys the
+certificate is bound with `netsh http add sslcert` and `UseHTTPS` only changes the URL prefix.
+
+**A TLS policy of your own** (TLS 1.3 only, a custom cipher list): use the configurator by default; when you need
+other settings, write your own `TMVCHTTPSConfigurator` and assign it to `HTTPSConfigurator`. It receives the
+`IMVCServer`, so it reads the same certificate properties. With TaurusTLS 1.1 it must load OpenSSL itself:
+
+```delphi
+uses System.SysUtils, TaurusTLS, TaurusTLSLoader, MVCFramework.Server.Intf, MVCFramework.Server.Indy;
+
+function Tls13IndyConfigurator: TMVCHTTPSConfigurator;
+begin
+  Result :=
+    procedure(AServer: IMVCServer)
+    var
+      lIndy: TMVCIndyServer;
+      lHandler: TTaurusTLSServerIOHandler;
+    begin
+      if not GetOpenSSLLoader.Load then
+        raise Exception.Create('Cannot load OpenSSL 3.x (libcrypto/libssl)');
+      lIndy := AServer as TMVCIndyServer;
+      lHandler := TTaurusTLSServerIOHandler.Create(lIndy.HTTPServer);   // owned by the Indy server
+      lHandler.SSLOptions.Mode := sslmServer;
+      lHandler.SSLOptions.MinTLSVersion := TLSv1_3;
+      lHandler.DefaultCert.PublicKey := AServer.CertFile;
+      lHandler.DefaultCert.PrivateKey := AServer.KeyFile;
+      lIndy.HTTPServer.IOHandler := lHandler;
+    end;
+end;
+
+// lServer.HTTPSConfigurator := Tls13IndyConfigurator();   // in place of TaurusTLSIndyConfigurator()
+```
+
+The server calls the configurator when it starts listening with `UseHTTPS = True` (it raises if `CertFile` or
+`KeyFile` is empty, or no configurator is assigned) and then negotiates TLS on whatever port it listens on. A self-signed certificate for development: `tools/certificatesgenerator` in the
+framework repository.
 
 ---
 
